@@ -27,7 +27,7 @@ function loginView() {
   $('#app').innerHTML = `<div id="login" class="card"><div><h1>SIPANGKAT</h1><p>Sistem Penomoran SK Kenaikan Pangkat<br>BKD Provinsi NTT</p></div><div><h3>Masuk ke Akun Anda</h3><input id="nip" placeholder="NIP / Username"><div class="pw"><input id="pw" type="password" placeholder="Password"><button type="button" id="eye" aria-label="Tampilkan password">${MATA}</button></div><button class="p" id="in">Masuk</button>${sso ? '<button id="sso">Login dari SiPAT</button>' : ''}</div></div>`;
   if (sso) {
     let nama = '';
-    try { nama = JSON.parse(atob(sso.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).u; } catch (e) {}
+    try { const bin = atob(sso.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')), p = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)))); nama = p.n || p.u; } catch (e) {}
     ['#nip', '.pw', '#in'].forEach(x => $(x).style.display = 'none');
     $('#sso').className = 'p'; $('#sso').textContent = nama ? 'Login sebagai ' + nama : 'Login';
     $('#sso').insertAdjacentHTML('afterend', '<p style="text-align:center"><a href="#" id="lain">Masuk dengan akun lain</a></p>');
