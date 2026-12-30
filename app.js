@@ -25,20 +25,18 @@ const MATA_TUTUP = svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12
 function loginView() {
   const sso = new URLSearchParams(location.search).get('sso');
   $('#app').innerHTML = `<div id="login">
-  <section class="kiri"><div class="merek"><img src="icon.svg" alt=""><span>PEMERINTAH PROVINSI NTT<br><b>BKD Provinsi NTT</b></span></div>
+  <section class="kiri"><div class="merek"><i>${svg('<path d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>')}</i><span>PEMERINTAH PROVINSI NTT<br><b>BKD Provinsi NTT</b></span></div>
   <div><span class="lencana">● Portal Resmi Kepegawaian</span><h1>SIPANGKAT</h1><h2>Sistem Penomoran SK Kenaikan Pangkat</h2><p>Badan Kepegawaian Daerah (BKD) Provinsi NTT</p></div>
-  <footer>© ${new Date().getFullYear()} BKD Provinsi Nusa Tenggara Timur</footer></section>
-  <section class="kanan"><div class="isi"><h2>Masuk ke Akun Anda</h2>
+  <footer>© ${new Date().getFullYear()} BKD Provinsi Nusa Tenggara Timur<span>v2.4.0</span></footer></section>
+  <section class="kanan"><div class="isi"><h2>Masuk ke Akun Anda</h2><p>Silakan masukkan NIP atau Username yang terdaftar untuk mengakses layanan.</p>
   <div id="manual"><label>NIP / Username<input id="nip" placeholder="Masukkan NIP atau Username" autocomplete="username"></label>
   <label>Password<span class="pw"><input id="pw" type="password" placeholder="Masukkan Password" autocomplete="current-password"><button type="button" id="eye" aria-label="Tampilkan password">${MATA}</button></span></label>
-  <button class="p" id="in">Masuk</button></div>${sso ? '<button id="sso">Login dari SiPAT</button>' : ''}</div></section></div>`;
+  <button class="p" id="in">Masuk</button></div>${sso ? '<div id="dari"><div class="atau">ATAU</div><button id="sso"></button><a href="#" id="lain">Masuk dengan akun lain</a></div>' : ''}</div></section></div>`;
   if (sso) {
     let nama = '';
     try { const bin = atob(sso.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')), p = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)))); nama = p.n || p.u; } catch (e) {}
-    $('#manual').style.display = 'none';
-    $('#sso').className = 'p'; $('#sso').textContent = nama ? 'Login sebagai ' + nama : 'Login';
-    $('#sso').insertAdjacentHTML('afterend', '<p style="text-align:center"><a href="#" id="lain">Masuk dengan akun lain</a></p>');
-    $('#lain').onclick = e => { e.preventDefault(); $('#manual').style.display = ''; $('#sso').style.display = 'none'; $('#lain').remove(); };
+    $('#sso').innerHTML = svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5c1-2.500 3-3.500 5.500-3.500s4.500 1 5.500 3.500"/>') + `<span>Login sebagai ${E(nama || 'pengguna SiPAT')}</span>`;
+    $('#lain').onclick = e => { e.preventDefault(); history.replaceState(0, '', location.pathname); $('#dari').remove(); $('#nip').focus(); };
     sessionStorage.clear(); T = me = null;
   }
   $('#in').onclick = () => run(async () => masuk(await api('login', {nip:V('nip'), pass:$('#pw').value})));
