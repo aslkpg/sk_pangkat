@@ -51,7 +51,7 @@ function excel() {
 function pdf() {
   const d = new jspdf.jsPDF({orientation:'landscape', format:'a4'});
   d.setFontSize(12); d.text(JUDUL, 148, 12, {align:'center'});
-  d.autoTable({head:[HEAD], body:baris(), startY:18, margin:8, theme:'grid', rowPageBreak:'avoid', styles:{fontSize:7, textColor:0}, headStyles:{fillColor:[27,67,50], textColor:255}, columnStyles:{0:{cellWidth:9}, 2:{cellWidth:33}}});
+  d.autoTable({head:[HEAD], body:baris(), startY:18, margin:8, theme:'grid', rowPageBreak:'avoid', styles:{fontSize:7, textColor:0, lineWidth:0.1, lineColor:0}, headStyles:{fillColor:255, textColor:0, lineWidth:0.1, lineColor:0}, columnStyles:{0:{cellWidth:9}, 2:{cellWidth:33}}});
   d.save('nominatif.pdf');
 }
 function pratinjau() {
@@ -86,14 +86,30 @@ const VIEW = {
     <div class="card"><h3>SK Terbaru</h3><table><tr><th>Nomor SK</th><th>Nama</th><th>Golongan</th><th>Instansi</th></tr>${s.slice(-5).reverse().map(x => `<tr><td>${E(x.no)}</td><td>${E(x.nama)}</td><td>${E(x.gol)}</td><td>${E(x.pd)}</td></tr>`).join('')}</table></div>`;
   },
   'Buat SK'(c) {
-    c.innerHTML = `<div class="card"><label>NIP<input id="nip" maxlength="18"></label><label>Nama<input id="nm"></label><label>Jabatan<input id="jb"></label><label>Pangkat/Golongan<select id="gl">${opsiGol()}</select></label><label>Instansi<select id="pd">${opsiPd()}</select></label><label>TMT<input type="date" id="tmt"></label><label>Tanggal SK<input type="date" id="tgl"></label><p>Format: ${E(S.tpl)}</p><button class="p" id="ok">Generate Nomor SK</button></div>`;
+    const f = (l, el) => `<div class="f"><span>${l} <em>*</em></span>${el}</div>`;
+    c.innerHTML = `<div class="card form"><h3>Data Pegawai</h3><div class="row">
+    ${f('NIP', '<input id="nip" maxlength="18" inputmode="numeric" placeholder="18 digit angka"><small id="warn"></small>')}
+    ${f('Nama Lengkap', '<input id="nm" placeholder="Nama pegawai">')}
+    ${f('Pangkat / Golongan', `<select id="gl"><option value="">Pilih golongan</option>${opsiGol()}</select>`)}
+    ${f('Jabatan', '<input id="jb" placeholder="Nama jabatan">')}
+    <div class="f full"><span>Instansi <em>*</em></span><select id="pd"><option value="">Pilih instansi</option>${opsiPd()}</select></div></div>
+    <h3>Data SK</h3><div class="row">${f('TMT (bulan dan tahun)', '<input type="month" id="tmt"><small id="info"></small>')}${f('Tanggal SK', '<input type="date" id="tgl">')}</div>
+    <div class="note">Nomor SK dibuat otomatis dengan format <b>${E(S.tpl)}</b></div>
+    <div class="foot"><button id="no">Batal</button><button class="p" id="ok">Generate Nomor SK</button></div></div>`;
+    const cek = () => {
+      const t = V('tmt');
+      $('#info').textContent = t ? 'TMT: ' + tg(t + '-01') : '';
+      $('#warn').textContent = t && S.sk.some(x => x.nip === V('nip') && x.tmt.slice(0,7) === t) ? 'NIP sudah punya SK pada TMT ini' : '';
+    };
+    $('#nip').oninput = $('#tmt').onchange = cek;
+    $('#no').onclick = () => render();
     $('#ok').onclick = e => run(async () => {
-      if (!/^\d{18}$/.test(V('nip')) || !V('nm') || !V('tmt')) throw new Error('Lengkapi NIP (18 digit), nama, dan TMT.');
+      if (!/^\d{18}$/.test(V('nip')) || ['nm','gl','jb','pd','tmt','tgl'].some(i => !V(i))) throw new Error('Lengkapi semua isian bertanda * (NIP 18 digit).');
       e.target.disabled = true;
       try {
-        const r = await api('simpan', {tgl:V('tgl'), list:[{nip:V('nip'), nama:V('nm'), jab:V('jb'), gol:V('gl'), pd:V('pd'), tmt:V('tmt')}]});
+        const r = await api('simpan', {tgl:V('tgl'), list:[{nip:V('nip'), nama:V('nm'), jab:V('jb'), gol:V('gl'), pd:V('pd'), tmt:V('tmt') + '-01'}]});
         if (!r.masuk) throw new Error('NIP sudah punya SK pada TMT ini.');
-        toast('Terbit: '+r.nomor[0]); page = 'Data SK'; q = V('nip'); await muat();
+        toast('Terbit: ' + r.nomor[0]); page = 'Data SK'; q = V('nip'); await muat();
       } finally { e.target.disabled = false; }
     });
   },
@@ -108,12 +124,13 @@ const VIEW = {
       const semua = R.slice(h+1).filter(r => col(r,'nip')).map(r => {
         const kode = String(r[b]).trim(), g = S.golongan.find(x => x[0] === kode);
         const st = ['','<nil>'].includes(col(r,'no_pertek')) ? 'Tanpa Pertek' : /Tidak Memenuhi|Perbaikan|Batal/i.test(col(r,'status_usulan')) ? 'Ditolak/Perbaikan' : '';
-        return {st, nip:col(r,'nip'), nama:col(r,'nama'), jab:String(r[R[h].indexOf('jabatan', b)] || '').trim(), pertek:col(r,'no_pertek'), tglp:col(r,'tgl_pertek','tanggal_pertek').slice(0,10), jenis:col(r,'jenis_kp','jenis_kenaikan_pangkat','jenis_kp_nama'), tmt:String(r[b+1]).slice(0,10), gol:`${g ? g[1] : r[b+2]} / ${kode}`, pd:col(r,'instansi_kerja').replace('Pemerintah Kab. ','Kabupaten ').replace('Pemerintah Kota ','Kota ')};
+        return {st, nip:col(r,'nip'), nama:col(r,'nama'), jab:String(r[R[h].indexOf('jabatan', b)] || '').trim(), pertek:col(r,'no_pertek'), tglp:col(r,'tgl_pertek','tanggal_pertek').slice(0,10), jenis:col(r,'jenis_kp','jenis_kenaikan_pangkat','jenis_kp_nama'), tmt:String(r[b+1]).slice(0,10), gol:kode ? `${g ? g[1] : r[b+2]} / ${kode}` : '', pd:col(r,'instansi_kerja').replace('Pemerintah Kab. ','Kabupaten ').replace('Pemerintah Kota ','Kota ')};
       });
-      const calon = semua.filter(x => !x.st), cek = await api('cek', {list:calon});
-      calon.forEach((x,i) => x.st = cek.status[i]); imp = calon.filter(x => x.st === 'Siap Impor');
-      const n = {}; semua.forEach(x => n[x.st] = (n[x.st]||0)+1);
-      $('#info').innerHTML = `<div class="grid">${Object.entries(n).map(([k,v]) => `<div class="card">${k}<div class="big">${v}</div></div>`).join('')}</div><div class="card"><table><tr><th>NIP</th><th>Nama</th><th>Golongan</th><th>No Pertek</th><th>Jenis KP</th><th>Status</th></tr>${semua.map(x => `<tr><td>${E(x.nip)}</td><td>${E(x.nama)}</td><td>${E(x.gol)}</td><td>${E(x.pertek)}</td><td>${E(x.jenis)}</td><td><span class="tag">${x.st}</span></td></tr>`).join('')}</table></div>`;
+      const lengkap = x => !x.st && x.gol && x.jab && x.tmt;
+      const calon = semua.filter(lengkap), cek = await api('cek', {list:calon});
+      imp = calon.filter((x,i) => cek.status[i] === 'Siap Impor');
+      $('#info').innerHTML = `<p><b>${imp.length}</b> data siap diimpor. ${semua.length - imp.length} baris lain tidak ditampilkan (tanpa pertek, ditolak, belum lengkap, atau sudah ada).</p>
+      <div class="card"><table><tr><th>No</th><th>NIP</th><th>Nama</th><th>Golongan Baru</th><th>Jabatan Baru</th><th>Instansi</th><th>TMT</th><th>No Pertek</th></tr>${imp.map((x,i) => `<tr><td>${i+1}</td><td>${E(x.nip)}</td><td>${E(x.nama)}</td><td>${E(x.gol)}</td><td>${E(x.jab)}</td><td>${E(x.pd)}</td><td>${tg(x.tmt)}</td><td>${E(x.pertek)}</td></tr>`).join('')}</table></div>`;
       $('#ok').disabled = !imp.length;
     });
     $('#ok').onclick = e => run(async () => {
