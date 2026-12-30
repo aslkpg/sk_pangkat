@@ -19,11 +19,23 @@ async function api(a, d) {
 const run = f => f().catch(e => galat(e.message === 'SESI' ? 'Sesi berakhir, silakan login lagi.' : e.message));
 const masuk = r => { T = sessionStorage.t = r.t; me = r.me; sessionStorage.me = JSON.stringify(me); muat(); };
 function keluar() { sessionStorage.clear(); T = me = S = null; loginView(); }
+const svg = isi => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="2" stroke-linecap="round">${isi}</svg>`;
+const MATA = svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
+const MATA_TUTUP = svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/>');
 function loginView() {
   const sso = new URLSearchParams(location.search).get('sso');
-  $('#app').innerHTML = `<div id="login" class="card"><div><h1>SIPANGKAT</h1><p>Sistem Penomoran SK Kenaikan Pangkat<br>BKD Provinsi NTT</p></div><div><h3>Masuk ke Akun Anda</h3><input id="nip" placeholder="NIP / Username"><div class="pw"><input id="pw" type="password" placeholder="Password"><button type="button" id="eye">Lihat</button></div><button class="p" id="in">Masuk</button>${sso ? '<button id="sso">Login dari SiPAT</button>' : ''}</div></div>`;
+  $('#app').innerHTML = `<div id="login" class="card"><div><h1>SIPANGKAT</h1><p>Sistem Penomoran SK Kenaikan Pangkat<br>BKD Provinsi NTT</p></div><div><h3>Masuk ke Akun Anda</h3><input id="nip" placeholder="NIP / Username"><div class="pw"><input id="pw" type="password" placeholder="Password"><button type="button" id="eye" aria-label="Tampilkan password">${MATA}</button></div><button class="p" id="in">Masuk</button>${sso ? '<button id="sso">Login dari SiPAT</button>' : ''}</div></div>`;
+  if (sso) {
+    let nama = '';
+    try { nama = JSON.parse(atob(sso.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).u; } catch (e) {}
+    ['#nip', '.pw', '#in'].forEach(x => $(x).style.display = 'none');
+    $('#sso').className = 'p'; $('#sso').textContent = nama ? 'Login sebagai ' + nama : 'Login';
+    $('#sso').insertAdjacentHTML('afterend', '<p style="text-align:center"><a href="#" id="lain">Masuk dengan akun lain</a></p>');
+    $('#lain').onclick = e => { e.preventDefault(); ['#nip', '.pw', '#in'].forEach(x => $(x).style.display = ''); $('#sso').style.display = 'none'; $('#lain').remove(); };
+    sessionStorage.clear(); T = me = null;
+  }
   $('#in').onclick = () => run(async () => masuk(await api('login', {nip:V('nip'), pass:$('#pw').value})));
-  $('#eye').onclick = () => { const p = $('#pw'), buka = p.type === 'password'; p.type = buka ? 'text' : 'password'; $('#eye').textContent = buka ? 'Sembunyi' : 'Lihat'; };
+  $('#eye').onclick = () => { const p = $('#pw'), buka = p.type === 'password'; p.type = buka ? 'text' : 'password'; $('#eye').innerHTML = buka ? MATA_TUTUP : MATA; $('#eye').setAttribute('aria-label', buka ? 'Sembunyikan password' : 'Tampilkan password'); };
   $('#nip').onkeydown = $('#pw').onkeydown = e => { if (e.key === 'Enter' && !sibuk) $('#in').click(); };
   if (sso) $('#sso').onclick = () => run(async () => { const r = await api('sso', sso); history.replaceState(0, '', location.pathname); masuk(r); });
 }
@@ -185,4 +197,4 @@ const VIEW = {
   'Ganti Password'(c) { c.innerHTML = `<div class="card"><label>Password baru<input type="password" id="a"></label><label>Konfirmasi<input type="password" id="b"></label><button class="p" id="ok">Simpan</button></div>`; $('#ok').onclick = () => run(async () => { if ($('#a').value !== $('#b').value) throw new Error('Konfirmasi tidak sama.'); await api('sandi', $('#a').value); toast('Password diganti'); }); }
 };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-T && me ? muat() : loginView();
+T && me && !new URLSearchParams(location.search).get('sso') ? muat() : loginView();
